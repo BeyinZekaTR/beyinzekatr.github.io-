@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BeyinZekaTR - AI Asistan</title>
+</head>
+<body style="background:#0f172a; margin:0; padding:20px; font-family:sans-serif;">
+
+<div style="background: #1e293b; color: #f8fafc; border-radius: 14px; max-width: 550px; margin: 20px auto; border: 1px solid #334155; overflow: hidden;">
+    <div style="padding: 15px; border-bottom: 1px solid #334155;">
+        <strong style="color: #38bdf8; font-size: 16px;">BeyinZekaTR - AI Asistan & Çizer</strong>
+        <div style="font-size: 12px; color: #94a3b8;">Sohbet et veya <b>/ciz</b> yazarak resim yaptır</div>
+    </div>
+
+    <div id="keyArea" style="padding: 12px; background: #0f172a; border-bottom: 1px solid #334155; display: flex; gap: 8px;">
+        <input type="password" id="apiKeyInput" placeholder="Groq API Anahtarını (gsk_...) buraya yapıştır..." style="flex: 1; padding: 8px; border-radius: 6px; border: 1px solid #475569; background: #1e293b; color: white; font-size: 13px;">
+        <button onclick="saveKey()" style="background: #10b981; color: #0f172a; border: none; padding: 8px 14px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 13px;">Kaydet</button>
+    </div>
+
+    <div id="chatBox" style="height: 360px; overflow-y: auto; padding: 15px; display: flex; flex-direction: column; gap: 10px; background: #0f172a;">
+        <div style="background: #1e293b; padding: 10px 14px; border-radius: 10px; max-width: 80%; align-self: flex-start; font-size: 14px;">
+            Merhaba! Yukarıdaki kutuya bir kez Groq anahtarını kaydedip benimle Türkçe sohbet edebilir veya <b>/ciz</b> yazarak resim çizdirebilirsin.
+        </div>
+    </div>
+
+    <div style="padding: 12px; border-top: 1px solid #334155; display: flex; gap: 8px;">
+        <input type="text" id="userInput" placeholder="Mesaj yaz veya /ciz kedi..." onkeypress="if(event.key==='Enter') runAI()" style="flex: 1; padding: 10px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: white;">
+        <button onclick="runAI()" style="background: #38bdf8; color: #0f172a; border: none; padding: 10px 18px; border-radius: 8px; font-weight: bold; cursor: pointer;">Gönder</button>
+    </div>
+</div>
+
+<script>
+window.onload = function() {
+    const saved = localStorage.getItem("beyinzeka_key");
+    if (saved) {
+        document.getElementById("keyArea").style.display = "none";
+    }
+};
+
+function saveKey() {
+    const val = document.getElementById("apiKeyInput").value.trim();
+    if (!val.startsWith("gsk_")) {
+        alert("Lütfen gsk_ ile başlayan geçerli bir Groq anahtarı gir!");
+        return;
+    }
+    localStorage.setItem("beyinzeka_key", val);
+    document.getElementById("keyArea").style.display = "none";
+    alert("Anahtar kaydedildi! Artık sohbet edebilirsin.");
+}
+
+async function runAI() {
+    const key = localStorage.getItem("beyinzeka_key");
+    if (!key) {
+        alert("Önce yukarıdaki kutuya Groq anahtarını yapıştırıp Kaydet'e bas!");
+        return;
+    }
+
+    const input = document.getElementById('userInput');
+    const text = input.value.trim();
+    if (!text) return;
+
+    addMsg(text, 'user');
+    input.value = '';
+
+    if (text.toLowerCase().startsWith('/ciz ')) {
+        const prompt = encodeURIComponent(text.slice(5).trim());
+        const id = addMsg("Görsel oluşturuluyor...", 'bot');
+        const imgUrl = `https://pollinations.ai{prompt}?width=512&height=512&nologo=true&seed=${Math.random()}`;
+        document.getElementById(id).innerHTML = `<img src="${imgUrl}" style="max-width:100%; border-radius:8px;" onload="this.parentElement.scrollIntoView()" onerror="this.parentElement.innerText='Görsel sunucusu şu an meşgul, tekrar dene.'" />`;
+    } else {
+        const id = addMsg("Yazıyor...", 'bot');
+        try {
+            const res = await fetch("https://groq.com", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": `Bearer ${key}`
+                },
+                body: JSON.stringify({
+                    model: "llama-3.3-70b-versatile",
+                    messages: [
+                        { role: "system", content: "Sen BeyinZekaTR adında, Türkçe konuşan yardımsever bir yapay zeka asistanısın." },
+                        { role: "user", content: text }
+                    ]
+                })
+            });
+            const data = await res.json();
+            if (data.error) {
+                document.getElementById(id).innerText = "Hata: " + data.error.message;
+                return;
+            }
+            document.getElementById(id).innerText = data.choices[0].message.content;
+        } catch (e) {
+            document.getElementById(id).innerText = "Bağlantı hatası oluştu.";
+        }
+    }
+}
+
+function addMsg(txt, who) {
+    const box = document.getElementById('chatBox');
+    const d = document.createElement('div');
+    const id = 'm' + Date.now();
+    d.id = id;
+    d.style.padding = '10px 14px';
+    d.style.borderRadius = '10px';
+    d.style.maxWidth = '80%';
+    d.style.fontSize = '14px';
+    d.style.background = who === 'user' ? '#38bdf8' : '#1e293b';
+    d.style.color = who === 'user' ? '#0f172a' : '#f8fafc';
+    d.style.alignSelf = who === 'user' ? 'flex-end' : 'flex-start';
+    d.innerText = txt;
+    box.appendChild(d);
+    box.scrollTop = box.scrollHeight;
+    return id;
+}
+</script>
+
+</body>
+</html>
